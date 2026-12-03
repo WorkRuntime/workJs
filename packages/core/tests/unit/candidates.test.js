@@ -268,7 +268,13 @@ test("classifyWorkItFailure safely classifies known runtime errors", () => {
 });
 
 test("candidate evidence is bounded, redacted, cloned, and reports drops", async () => {
-  const metadata = { provider: "primary", token: "secret", nested: { password: "hidden" } };
+  const metadata = {
+    provider: "primary",
+    token: "secret",
+    credential: "synthetic-candidate-secret",
+    credentialStatus: "configured",
+    nested: { password: "hidden", CREDENTIALS: { private: "synthetic-nested-secret" } },
+  };
   const result = await firstAcceptable(["first"], options({
     execute: async () => { throw new Error("temporary"); },
     classifyFailure: async () => RETRY,
@@ -284,7 +290,9 @@ test("candidate evidence is bounded, redacted, cloned, and reports drops", async
   assert.deepEqual(result.evidence[0].metadata, {
     provider: "primary",
     token: "[redacted]",
-    nested: { password: "[redacted]" },
+    credential: "[redacted]",
+    credentialStatus: "configured",
+    nested: { password: "[redacted]", CREDENTIALS: "[redacted]" },
     candidateIndex: 0,
   });
 });

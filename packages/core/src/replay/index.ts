@@ -177,10 +177,11 @@ const DEFAULT_REDACT_FIELDS = [
   "cookie",
   "password",
   "passwd",
+  "credential",
+  "credentials",
   "secret",
   "token",
   "apikey",
-  "apiKey",
   "accessToken",
   "refreshToken",
 ] as const;
