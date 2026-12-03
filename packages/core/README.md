@@ -706,14 +706,17 @@ runs before the scope closes.
 ```ts
 import { run } from "@workit/core";
 
-const result = await run.race([
+const result = await run.any([
   run.timeout((ctx) => primary.generate({ signal: ctx.signal }), "5s"),
   run.timeout((ctx) => backup.generate({ signal: ctx.signal }), "5s"),
 ]);
 ```
 
-The first success wins. Losing branches receive `CancelReason { kind:
-"race_lost" }`.
+`run.any` returns the first successful value. `run.race` settles on the first
+value or error.
+
+After a successful selection, a still-running loser's `ctx.signal.reason`
+is a `CancellationError`. Its `reason.kind` is `"race_lost"`.
 
 ### Retry With Timeout
 

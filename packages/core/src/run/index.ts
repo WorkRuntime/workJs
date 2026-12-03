@@ -69,26 +69,14 @@ async function race<T>(tasks: TaskFn<T>[]): Promise<T> {
   if (tasks.length === 0) throw new WorkAggregateError([], "run.race requires tasks");
 
   return group(async (task) => {
-    const handles = tasks.map((fn) => task(fn));
-    return new Promise<T>((resolve, reject) => {
-      let settled = false;
-      for (const handle of handles) {
-        handle.then(
-          (value) => {
-            if (settled) return;
-            settled = true;
-            cancelLosers(handles, handle);
-            resolve(value);
-          },
-          (err: unknown) => {
-            if (settled) return;
-            settled = true;
-            cancelLosers(handles, handle);
-            reject(err);
-          }
-        );
-      }
-    });
+    // Report synchronous throws as rejections after the race registers its handles.
+    const handles = tasks.map((fn) => task(async (ctx) => fn(ctx)));
+    let settled = false;
+    return Promise.race(handles.map((handle) => handle.finally(() => {
+      if (settled) return;
+      settled = true;
+      cancelLosers(handles, handle);
+    })));
   });
 }
 
