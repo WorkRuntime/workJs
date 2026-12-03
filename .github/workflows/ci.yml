@@ -53,6 +53,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             examples/ai-failure-lab/package-lock.json
+            examples/vercel-ai-sdk-starter/package-lock.json
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
@@ -77,6 +78,18 @@ jobs:
       - name: Verify AI Failure Lab decision parity
         run: npm test
         working-directory: examples/ai-failure-lab
+
+      - name: Install Vercel AI SDK starter dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: examples/vercel-ai-sdk-starter
+
+      - name: Verify standalone Vercel AI SDK starter
+        run: |
+          node ../../node_modules/typescript/bin/tsc --allowJs --checkJs --strict --noEmit \
+            --module NodeNext --target es2022 --types node --skipLibCheck \
+            src/cli.mjs src/incident-brief.mjs
+          npm test
+        working-directory: examples/vercel-ai-sdk-starter
 
       - name: Verify coverage
         run: npm run test:coverage
