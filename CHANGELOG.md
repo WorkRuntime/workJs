@@ -7,6 +7,14 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Unreleased
 
+## 1.0.3
+
+- Preserve the original error when the first `run.race()` task throws
+  synchronously and cancel the remaining tasks. Clarify when to use `run.any()`
+  for the first successful result and how to read the typed cancellation reason.
+- Mask `credential` and `credentials` by exact field name, ignoring case, in
+  candidate evidence and replay receipts, including nested metadata.
+
 ## 1.0.2
 
 - Add links in the package README to the agent quick reference, executable

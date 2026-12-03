@@ -1,6 +1,6 @@
 {
   "name": "@workit/core",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Structured concurrency runtime for TypeScript: owned async work, cancellation, budgets, retries, timeouts, worker offload, scopes.",
   "keywords": [
     "structured-concurrency",
