@@ -1,0 +1,247 @@
+# WorkIt: executable agent fast path
+
+<!-- Author: Admilson B. F. Cossa; SPDX-License-Identifier: Apache-2.0 -->
+
+Current package: `@workit/core@1.0.1`. Supported runtime: Node.js >=20.11.
+Install with `npm install @workit/core`. Each JavaScript block below is a
+complete, independent ES module: save it as `example.mjs` and run
+`node example.mjs`. These local examples use no credentials or network.
+Their outputs are checked by `npm test` through the built public exports.
+
+Start with [llms.txt](https://github.com/WorkRuntime/workit/blob/main/llms.txt).
+Use the [API reference](https://github.com/WorkRuntime/workit/blob/main/packages/core/README.md)
+for complete types, configuration, samples, and evidence commands.
+
+## Bounded batches: read .results
+
+`work().do()` defaults to fail-fast mode and buffers the input. A successful
+call returns an envelope, not a bare array. Failure throws and cancels siblings.
+Use `.map(fn).stream()` for large or unbounded input; breaking consumption stops
+owned work cooperatively. Continue mode adds `errors`; collect mode puts
+settled entries in `results`.
+
+```js workit-example=batch
+import { work } from "@workit/core";
+
+const output = await work([1, 2, 3])
+  .inParallel(2)
+  .do(async (value) => value * 2);
+
+console.log(JSON.stringify({ mode: output.mode, results: output.results }));
+```
+
+Apply transformations with `.map(fn)` before calling `.stream()` with no
+arguments. A stream yields transformed values directly as they become ready;
+parallel completion order can differ from input order.
+
+```js workit-example=stream
+import { work } from "@workit/core";
+
+let produced = 0;
+async function* source() {
+  for (let value = 0; value < 1_000; value++) {
+    produced++;
+    yield value;
+  }
+}
+const values = [];
+for await (const value of work(source()).inParallel(1).map((item) => item * 2).stream()) {
+  values.push(value);
+  if (values.length === 3) break;
+}
+console.log(JSON.stringify({ values, bounded: produced <= 4 }));
+```
+
+`run.group` and `run.scope` return the body's value directly. `run.all` returns
+task values in input order. `run.race` returns the winner and cancels losers
+with the typed `race_lost` reason. Those APIs do not add a `.result` envelope.
+
+## Agent tools: read .result and install AI budget keys
+
+`runAgent` returns `{ result, events }`. Its options configure declared
+authority. Per-tool options carry `tokens`, `cost`, and `toolCalls` charges;
+the enclosing scope supplies their budget state.
+
+```js workit-example=agent-budgets
+import { ContextBagImpl, run } from "@workit/core";
+import { AgentToolCalls, OpenAITokens, runAgent } from "@workit/core/ai";
+
+const context = new ContextBagImpl()
+  .with(OpenAITokens, { spent: 0, limit: 10, unit: "tokens" })
+  .with(AgentToolCalls, { spent: 0, limit: 2, unit: "tool_calls" });
+
+const agentRun = await run.group(() => runAgent(async (agent) => {
+  return await agent.tool("normalize", "workit", async (input, ctx) => {
+    ctx.signal.throwIfAborted();
+    return input.toUpperCase();
+  }, { tokens: 3, toolCalls: 1 });
+}), { context });
+
+console.log(JSON.stringify({
+  result: agentRun.result,
+  tokenSpent: context.get(OpenAITokens).spent,
+  toolCallsSpent: context.get(AgentToolCalls).spent,
+  eventTypes: agentRun.events.map((event) => event.type),
+}));
+```
+
+The root `TokenBudget` is a different key from `OpenAITokens`. Root-level
+application code can charge `TokenBudget` explicitly with `ctx.consume`;
+AI helpers charge `OpenAITokens`. A positive charge without matching budget
+state fails. The embedding helpers also use `OpenAITokens` when a supplied
+token counter reports a positive count. A tool `cost` charge uses root
+`CostBudget`. Counts and costs are caller-supplied, not provider metering.
+
+Tool option charges occur once before that tool's optional internal retry;
+they are not automatic per-provider-attempt billing. Integrations must account
+for physical calls explicitly and choose one retry owner.
+
+## Declared capabilities: deny before tool execution
+
+```js workit-example=capability-policy
+import { AgentCapabilityError, runAgent } from "@workit/core/ai";
+
+let executed = 0;
+const agentRun = await runAgent(async (agent) => {
+  try {
+    await agent.tool("remove-record", null, async () => {
+      executed++;
+    }, { capability: "records:delete" });
+    return "unexpected_execution";
+  } catch (error) {
+    if (!(error instanceof AgentCapabilityError)) throw error;
+    return error.reason;
+  }
+}, { authority: { deniedCapabilities: ["records:delete"] } });
+
+console.log(JSON.stringify({ result: agentRun.result, executed }));
+```
+
+An allowlist restricts annotated capabilities; a denylist overrides it.
+Tools without `capability` are not checked. These cooperative declarations
+do not sandbox arbitrary code or replace application authentication,
+authorization, or approval. Do not invent a `signal` option on `runAgent`;
+use an owning scope and pass task `ctx.signal` into provider/I/O calls.
+
+## Candidate selection: check .status before reading .value
+
+`firstAcceptable` visits candidates sequentially in caller order. `accept`
+decides quality after execution. `classifyFailure` decides what an execution
+failure permits: retry, next candidate, terminal stop, or human input.
+
+```js workit-example=candidates
+import { firstAcceptable } from "@workit/core/candidates";
+
+const selected = await firstAcceptable(["ungrounded", "grounded"], {
+  execute: async (candidate, ctx) => {
+    ctx.signal.throwIfAborted();
+    return candidate;
+  },
+  accept: async (value) => value === "grounded"
+    ? { accepted: true }
+    : { accepted: false, reasonCode: "missing_evidence" },
+  classifyFailure: async () => ({ disposition: "terminal", reasonCode: "unexpected_failure" }),
+});
+if (selected.status !== "accepted") throw new Error(`Selection stopped: ${selected.status}`);
+
+const admitted = [];
+const stopped = await firstAcceptable(["approval-required", "unsafe-fallback"], {
+  execute: async (candidate) => {
+    admitted.push(candidate);
+    throw new Error("Operator approval required before any mutation");
+  },
+  accept: async () => ({ accepted: true }),
+  classifyFailure: async () => ({ disposition: "requires_user_input", reasonCode: "operator_approval" }),
+});
+
+console.log(JSON.stringify({
+  status: selected.status,
+  value: selected.value,
+  decisions: selected.evidence.map((attempt) => attempt.decision),
+  stopStatus: stopped.status,
+  admitted,
+}));
+```
+
+Possible statuses are `accepted`, `exhausted`, `terminal`, and
+`requires_user_input`. Only `accepted` contains `value`. Real WorkIt
+cancellation rethrows. Known budget and timeout failures are terminal;
+the caller classifies unknown provider failures. Do not convert cancellation
+or an approval stop into fallback. `deadlineAt` is the aggregate chain deadline.
+Repeated attempts can repeat side effects; callers own durable idempotency.
+
+## Time planning: inspect warnings before execution
+
+```js workit-example=time-policy
+import { planTimePolicy } from "@workit/core/time-policy";
+
+const plan = planTimePolicy({
+  type: "timeout",
+  timeout: 250,
+  policy: {
+    type: "retry",
+    attempt: { type: "attempt", duration: 100 },
+    retry: { times: 4, initialDelay: 50, backoff: "fixed", jitter: false },
+  },
+});
+
+console.log(JSON.stringify({
+  valid: plan.valid,
+  upperBoundMs: plan.upperBoundMs,
+  warningCodes: plan.warnings.map((warning) => warning.code),
+}));
+```
+
+This produces `retry_exceeds_timeout` even though `valid` is true: the timeout
+truncates the planned retry sequence. Planning does not run tasks, enforce
+deadlines, or predict provider latency. Durations are declared assumptions.
+Compose matching runtime wrappers separately. Retry `times` counts total
+attempts, including the first, rather than retries after the first attempt.
+
+## Receipts: capture terminal evidence after closure
+
+```js workit-example=receipt
+import { run } from "@workit/core";
+import { createReceiptRecorder } from "@workit/core/replay";
+
+let owner;
+let recorder;
+await run.scope(async (scope) => {
+  owner = scope;
+  recorder = createReceiptRecorder(scope);
+  await scope.spawn(async (ctx) => {
+    ctx.report({ message: "local phase complete" });
+    return "ok";
+  }, { name: "local-work", kind: "io" });
+});
+const receipt = recorder.build(owner.status());
+
+console.log(JSON.stringify({
+  version: receipt.version,
+  outcome: receipt.terminal.outcome,
+  leakedTasks: receipt.summary.leakedTasks,
+  scopeClosed: receipt.events.some((event) => event.type === "scope:closed"),
+}));
+```
+
+Receipts are bounded lifecycle evidence, not workflow resumption or a
+deterministic replay engine. Preserve recorder limits and redaction; avoid
+recording credentials and private provider payloads.
+
+## Integration boundaries
+
+- WorkIt supports Node.js server runtimes. Browser/edge execution of the
+  runtime is unsupported; the web Failure Lab labels its results as previews.
+- Cancellation needs cooperation. Supply `ctx.signal` to I/O and check it in
+  computation. WorkIt cannot forcibly stop arbitrary JavaScript or roll back
+  external side effects.
+- Keep one owner for retries, deadlines, cancellation, and shared budgets.
+  Disable an SDK's retries when WorkIt is their owner. If the SDK owns provider
+  retries, leave the tool's WorkIt retry option unset and account for each
+  physical attempt explicitly; do not add another loop.
+- Bring provider clients and credentials explicitly. Core code has no runtime
+  dependencies or network client. These examples prove local composition,
+  not provider compatibility, provider spending, or production deployment.
+- The remaining subpaths are `activity`, `analysis`, `channel`, `contracts`,
+  `diagnostics`, `fault`, `ledger`, `observability`, `otel`, `resources`, and
+  `worker`. Check the reference and package exports before choosing one.
