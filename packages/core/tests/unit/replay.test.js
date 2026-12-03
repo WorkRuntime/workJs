@@ -114,7 +114,8 @@ test("Given redaction policy, private receipt fields are removed or redacted", (
       data: {
         privateNote: "remove me",
         token: "secret-token",
-        nested: { authorization: "bearer secret", safe: "ok" },
+        credentials: ["synthetic-receipt-secret"],
+        nested: { authorization: "bearer secret", Credential: "synthetic-nested-credential", safe: "ok" },
       },
       at: 1,
     },
@@ -141,6 +142,13 @@ test("Given redaction policy, private receipt fields are removed or redacted", (
   }, {
     clock: () => 2,
     receiptId: "receipt-private",
+  });
+
+  assert.deepEqual(receipt.events[0].data, {
+    privateNote: "remove me",
+    token: "[redacted]",
+    credentials: "[redacted]",
+    nested: { authorization: "[redacted]", Credential: "[redacted]", safe: "ok" },
   });
 
   const redacted = redactReceipt(receipt, {

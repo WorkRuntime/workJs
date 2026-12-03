@@ -476,7 +476,10 @@ The result is an exhaustive discriminated union:
 
 Every result includes bounded `evidence` and `droppedEvidence`. Each evidence
 entry records candidate index, attempt, outcome, decision, optional reason code,
-timing, normalized error, and redacted metadata.
+timing, normalized error, and redacted metadata. Candidate evidence and receipts
+mask fields such as `credential`, `credentials`, and `apiKey` by exact name,
+ignoring case, including in nested metadata. Use safe diagnostic fields when
+supplying metadata.
 
 `deadlineAt` is one absolute aggregate deadline for the entire candidate chain,
 not a fresh timeout per candidate. Every admitted task context observes the same
