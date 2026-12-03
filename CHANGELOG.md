@@ -7,6 +7,12 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Unreleased
 
+## 1.0.4
+
+- Document a shared budget across nested retries. The executable guide reads
+  demand, remaining capacity, admission status, validity, and warnings directly
+  from `planTimePolicy`.
+
 ## 1.0.3
 
 - Preserve the original error when the first `run.race()` task throws
