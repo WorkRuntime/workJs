@@ -27,6 +27,9 @@ one operation.
 · [Technical documentation](packages/core/README.md)
 · [npm package](https://www.npmjs.com/package/@workit/core)
 
+For AI agents: [compact API map](llms.txt) ·
+[executable fast path](llms-full.txt) · [integration skill](SKILL.md).
+
 <p align="center">
   <img src="assets/readme/incident-authority-lab.png" alt="WorkIt AI Failure Lab stopping a production rollback with requires_user_input before the mutation" width="960">
 </p>

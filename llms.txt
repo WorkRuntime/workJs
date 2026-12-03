@@ -1,0 +1,86 @@
+# WorkIt
+
+> Structured concurrency for related asynchronous work in Node.js: one owner
+> for cancellation, cleanup, retries, deadlines, budgets, and task lifecycles.
+
+<!-- Author: Admilson B. F. Cossa; SPDX-License-Identifier: Apache-2.0 -->
+
+Current package: `@workit/core@1.0.1`. Install with `npm install @workit/core`.
+Supported runtime: Node.js >=20.11. The 1.0 API has 16 public export paths.
+Read the installed package version and declarations before using a different release.
+
+## Five primary imports
+
+```js
+import { run, work, ContextBagImpl, TokenBudget, CostBudget } from "@workit/core";
+import { runAgent, OpenAITokens, AgentToolCalls } from "@workit/core/ai";
+import { firstAcceptable, classifyWorkItFailure } from "@workit/core/candidates";
+import { planTimePolicy } from "@workit/core/time-policy";
+import { createReceiptRecorder } from "@workit/core/replay";
+```
+
+These are a starting set, not five aliases for the root export. Import AI,
+candidate, planning, and receipt helpers from their documented subpaths.
+
+## Read the correct return shape
+
+| Call | Successful result |
+| --- | --- |
+| `run.group(body)` / `run.scope(body)` | The value returned by `body` |
+| `run.all(tasks)` | An array/tuple of task values |
+| `run.race(tasks)` | The winning task value; losing branches receive `race_lost` |
+| `work(items).inParallel(2).do(fn)` | `{ mode: "fail", results }`; read `.results` |
+| `work(items).onError("continue").do(fn)` | `{ mode: "continue", results, errors }` |
+| `work(items).onError("collect").do(fn)` | `{ mode: "collect", results }`; each result is settled |
+| `runAgent(body, options)` | `{ result, events }`; read `.result` |
+| `firstAcceptable(candidates, options)` | Check `.status === "accepted"` before reading `.value` |
+| `planTimePolicy(policy)` | A static plan with `.valid`, bounds, and `.warnings` |
+| `recorder.build(scope.status())` | A lifecycle receipt; build after scope closure for terminal evidence |
+
+`work().do()` buffers its input. Use `.map(fn).stream()` for large or unbounded
+iterables and backpressure. Default fail mode throws on failure and cancels siblings.
+
+## Budget keys: install the key that the helper charges
+
+| Charge | Context key | Import |
+| --- | --- | --- |
+| `agent.tool(..., { tokens: n })`; embedding token counts | `OpenAITokens` | `@workit/core/ai` |
+| `agent.tool(..., { toolCalls: n })` | `AgentToolCalls` | `@workit/core/ai` |
+| `agent.tool(..., { cost: n })` | `CostBudget` | `@workit/core` |
+| Application-defined token accounting via `ctx.consume(TokenBudget, n)` | `TokenBudget` | `@workit/core` |
+
+`TokenBudget` and `OpenAITokens` are distinct keys. Installing `TokenBudget`
+does not satisfy an AI helper's `OpenAITokens` charge. Install budget state
+`{ spent: 0, limit: n, unit: "tokens" }` with `ContextBagImpl.with(key, state)`,
+then pass `{ context }` to an enclosing `run.group`. `runAgent` options hold
+`authority`; token/cost/tool-call charges belong to `agent.tool` options.
+
+## Cancellation, acceptance, and authority
+
+- Pass `ctx.signal` to provider and I/O calls. Cancellation is cooperative;
+  arbitrary JavaScript and ignored signals cannot be forcibly stopped.
+- `firstAcceptable` requires `execute`, `accept`, and `classifyFailure`.
+  Fulfilled transport does not imply semantic acceptance. Other statuses are
+  `exhausted`, `terminal`, and `requires_user_input`; real cancellation throws.
+- A human-input stop must remain a stop. Application authorization and
+  idempotency for external effects remain caller-owned.
+- Agent authority checks declared `capability` values. Deny overrides allow;
+  unannotated tools bypass that check. This policy is not an OS sandbox.
+- Browser and edge runtime execution are unsupported. The browser Failure Lab
+  is a deterministic policy preview; the standalone Node lab executes WorkIt.
+- Receipts retain bounded evidence; they do not resume an in-flight workflow.
+
+## Documentation
+
+- [Executable fast-path examples](https://github.com/WorkRuntime/workit/blob/main/llms-full.txt): complete local examples, result shapes, and limits.
+- [WorkIt skill](https://github.com/WorkRuntime/workit/blob/main/SKILL.md): guidance for agents integrating WorkIt into an existing application.
+- [API and runtime reference](https://github.com/WorkRuntime/workit/blob/main/packages/core/README.md): all exports, comparisons, samples, and evidence commands.
+- [AI Failure Lab](https://workruntime.github.io/workit/?example=incident-decision-gate&scenario=approval-stop#failure-lab): deterministic browser preview.
+- [Node Failure Lab](https://github.com/WorkRuntime/workit/tree/main/examples/ai-failure-lab): executable runtime scenarios and parity tests.
+- [Changelog](https://github.com/WorkRuntime/workit/blob/main/CHANGELOG.md): release-specific changes.
+
+## Optional reference
+
+- [Public export map](https://github.com/WorkRuntime/workit/blob/main/packages/core/package.json): also exposes activity, analysis, channel, contracts, diagnostics, fault, ledger, observability, otel, resources, and worker.
+- [Technical articles](https://github.com/WorkRuntime/workit/tree/main/articles): deeper explanation and reproducible examples.
+- [Default-suite documentation guard](https://github.com/WorkRuntime/workit/blob/main/packages/core/tests/unit/agent-docs.test.js): runs the fast-path JavaScript against built public imports.

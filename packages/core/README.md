@@ -34,6 +34,10 @@ Live examples: <https://workruntime.github.io/workit/>
 npm package: <https://www.npmjs.com/package/@workit/core>
 Changelog: <https://github.com/WorkRuntime/workit/blob/main/CHANGELOG.md>
 
+For AI agents: [compact API map](https://github.com/WorkRuntime/workit/blob/main/llms.txt) ·
+[executable fast path](https://github.com/WorkRuntime/workit/blob/main/llms-full.txt) ·
+[integration skill](https://github.com/WorkRuntime/workit/blob/main/SKILL.md).
+
 ## Quick Start
 
 ```ts
