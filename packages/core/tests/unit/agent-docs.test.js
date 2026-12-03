@@ -106,6 +106,14 @@ test("the documented planner reports the retry and timeout conflict without runn
   });
 });
 
+test("the documented nested retry plan reads demand and admission from the planner", () => {
+  assert.deepEqual(runExample("nested-retry-budget"), {
+    valid: false,
+    retryBudgets: [{ key: "ProviderRetries", required: 7, remaining: 6, status: "exceeded" }],
+    warningCodes: ["retry_budget_exceeded"],
+  });
+});
+
 test("the documented receipt is captured after scope closure", () => {
   assert.deepEqual(runExample("receipt"), {
     version: "workit.receipt.v1",
