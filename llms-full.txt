@@ -200,6 +200,48 @@ deadlines, or predict provider latency. Durations are declared assumptions.
 Compose matching runtime wrappers separately. Retry `times` counts total
 attempts, including the first, rather than retries after the first attempt.
 
+### Time Policy Planning
+
+A shared retry budget covers the outer retry and each visit to the inner
+retry. Reuse the same `ContextKey` in every retry node that shares the
+budget and in its point-in-time snapshot.
+
+```js workit-example=nested-retry-budget
+import { createBudget } from "@workit/core";
+import { planTimePolicy } from "@workit/core/time-policy";
+
+const ProviderRetries = createBudget("ProviderRetries", { unit: "retries" });
+const plan = planTimePolicy({
+  type: "retry",
+  retry: { times: 2, retryBudget: ProviderRetries, jitter: false },
+  attempt: {
+    type: "retry",
+    retry: { times: 4, retryBudget: ProviderRetries, jitter: false },
+    attempt: { type: "attempt", duration: 20 },
+  },
+}, {
+  retryBudgets: [{
+    key: ProviderRetries,
+    state: { limit: 8, spent: 2, unit: "retries" },
+  }],
+});
+
+console.log(JSON.stringify({
+  valid: plan.valid,
+  retryBudgets: plan.retryBudgets.map(({ key, required, remaining, status }) => ({
+    key, required, remaining, status,
+  })),
+  warningCodes: plan.warnings.map(({ code }) => code),
+}));
+```
+
+The planner reports seven required retries and six remaining, with status
+`exceeded`, `valid: false` and the `retry_budget_exceeded` warning. Its
+result supplies demand, remaining capacity, admission status, validity and
+warnings. The example projects those fields for display. Result rows use the
+key's string name. At an application boundary with string budget names, create
+one `ContextKey` per name and reuse it in the policy and matching snapshots.
+
 ## Receipts: capture terminal evidence after closure
 
 ```js workit-example=receipt

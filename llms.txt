@@ -35,7 +35,7 @@ candidate, planning, and receipt helpers from their documented subpaths.
 | `work(items).onError("collect").do(fn)` | `{ mode: "collect", results }`; each result is settled |
 | `runAgent(body, options)` | `{ result, events }`; read `.result` |
 | `firstAcceptable(candidates, options)` | Check `.status === "accepted"` before reading `.value` |
-| `planTimePolicy(policy)` | A static plan with `.valid`, bounds, and `.warnings` |
+| `planTimePolicy(policy, options)` | A static plan with `.valid`, bounds, `.retryBudgets`, and `.warnings` |
 | `recorder.build(scope.status())` | A lifecycle receipt; build after scope closure for terminal evidence |
 
 `work().do()` buffers its input. Use `.map(fn).stream()` for large or unbounded
@@ -55,6 +55,11 @@ does not satisfy an AI helper's `OpenAITokens` charge. Install budget state
 `{ spent: 0, limit: n, unit: "tokens" }` with `ContextBagImpl.with(key, state)`,
 then pass `{ context }` to an enclosing `run.group`. `runAgent` options hold
 `authority`; token/cost/tool-call charges belong to `agent.tool` options.
+
+For shared retry planning, see the nested example in
+[llms-full.txt](https://github.com/WorkRuntime/workit/blob/main/llms-full.txt).
+It uses one budget key in the policy and snapshot and reads demand and
+admission from the returned plan.
 
 ## Cancellation, acceptance, and authority
 

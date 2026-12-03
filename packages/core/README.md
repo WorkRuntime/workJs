@@ -632,6 +632,12 @@ multiplied by the maximum declared invocations. A missing snapshot is reported
 as unverified, and a snapshot with insufficient remaining capacity makes the
 plan invalid. Runtime consumption after planning can still change availability.
 
+The nested retry example in [llms-full.txt](https://github.com/WorkRuntime/workit/blob/main/llms-full.txt)
+shares one `ContextKey` across the outer retry, inner retry, and snapshot.
+It uses `plan.valid`, `plan.retryBudgets`, and `plan.warnings` for admission
+and reporting. Each budget row contains the string key name, required retries,
+remaining capacity when a snapshot is supplied, and admission status.
+
 The planner does not execute JavaScript, inspect provider latency, or guarantee
 operating-system timer precision. Runtime cancellation still depends on task
 bodies and providers observing `ctx.signal`.
