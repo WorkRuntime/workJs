@@ -53,8 +53,10 @@ console.log(JSON.stringify({ values, bounded: produced <= 4 }));
 ```
 
 `run.group` and `run.scope` return the body's value directly. `run.all` returns
-task values in input order. `run.race` returns the winner and cancels losers
-with the typed `race_lost` reason. Those APIs do not add a `.result` envelope.
+task values in input order. `run.race` settles on the first value or error.
+`run.any` returns the first successful value and rejects when all tasks fail.
+After a successful selection, a still-running loser's `ctx.signal.reason` is
+a `CancellationError` whose `reason.kind` is `"race_lost"`.
 
 ## Agent tools: read .result and install AI budget keys
 

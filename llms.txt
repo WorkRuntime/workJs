@@ -28,7 +28,8 @@ candidate, planning, and receipt helpers from their documented subpaths.
 | --- | --- |
 | `run.group(body)` / `run.scope(body)` | The value returned by `body` |
 | `run.all(tasks)` | An array/tuple of task values |
-| `run.race(tasks)` | The winning task value; losing branches receive `race_lost` |
+| `run.race(tasks)` | First settlement. An early rejection rejects the race |
+| `run.any(tasks)` | First successful value. Rejects when all tasks fail |
 | `work(items).inParallel(2).do(fn)` | `{ mode: "fail", results }`; read `.results` |
 | `work(items).onError("continue").do(fn)` | `{ mode: "continue", results, errors }` |
 | `work(items).onError("collect").do(fn)` | `{ mode: "collect", results }`; each result is settled |

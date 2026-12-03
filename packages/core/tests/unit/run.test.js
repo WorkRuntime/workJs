@@ -78,14 +78,44 @@ test("run.race returns first settlement and cancels losers", async () => {
   assert.equal(loserCancelled, true);
 });
 
+test("run.race preserves a synchronous first failure and cancels its sibling", async () => {
+  const failure = new Error("first candidate failed");
+  let siblingSignal;
+
+  await assert.rejects(run.race([
+    () => { throw failure; },
+    (ctx) => {
+      siblingSignal = ctx.signal;
+      return sleep(1_000, ctx.signal);
+    },
+  ]), (error) => error === failure);
+
+  assert.ok(siblingSignal?.aborted);
+  assert.ok(siblingSignal.reason instanceof CancellationError);
+});
+
 test("run.any returns first success and rejects with aggregate when all fail", async () => {
+  let loserCancellation;
   const result = await run.any([
     async () => { throw new Error("a"); },
-    async () => "ok",
-    async () => { throw new Error("b"); },
+    async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+      return "ok";
+    },
+    async (ctx) => {
+      try {
+        await sleep(1_000, ctx.signal);
+        return "late";
+      } catch (error) {
+        loserCancellation = error;
+        throw error;
+      }
+    },
   ]);
 
   assert.equal(result, "ok");
+  assert.ok(loserCancellation instanceof CancellationError);
+  assert.equal(loserCancellation.reason.kind, "race_lost");
   await assert.rejects(
     run.any([async () => { throw new Error("a"); }]),
     WorkAggregateError
