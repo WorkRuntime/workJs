@@ -5,7 +5,7 @@
 
 <!-- Author: Admilson B. F. Cossa; SPDX-License-Identifier: Apache-2.0 -->
 
-Current package: `@workit/core@1.0.1`. Install with `npm install @workit/core`.
+Version covered: `@workit/core@1.0.2`. Install with `npm install @workit/core`.
 Supported runtime: Node.js >=20.11. The 1.0 API has 16 public export paths.
 Read the installed package version and declarations before using a different release.
 

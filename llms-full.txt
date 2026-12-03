@@ -2,7 +2,7 @@
 
 <!-- Author: Admilson B. F. Cossa; SPDX-License-Identifier: Apache-2.0 -->
 
-Current package: `@workit/core@1.0.1`. Supported runtime: Node.js >=20.11.
+Version covered: `@workit/core@1.0.2`. Supported runtime: Node.js >=20.11.
 Install with `npm install @workit/core`. Each JavaScript block below is a
 complete, independent ES module: save it as `example.mjs` and run
 `node example.mjs`. These local examples use no credentials or network.
