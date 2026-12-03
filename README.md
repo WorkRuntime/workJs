@@ -30,6 +30,9 @@ one operation.
 For AI agents: [compact API map](llms.txt) ·
 [executable fast path](llms-full.txt) · [integration skill](SKILL.md).
 
+[Vercel AI SDK starter](examples/vercel-ai-sdk-starter) runs an incident brief
+under one deadline with bounded retries and a lifecycle summary.
+
 <p align="center">
   <img src="assets/readme/incident-authority-lab.png" alt="WorkIt AI Failure Lab stopping a production rollback with requires_user_input before the mutation" width="960">
 </p>
