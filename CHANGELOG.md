@@ -7,6 +7,14 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Unreleased
 
+## 1.0.2
+
+- Add links in the package README to the agent quick reference, executable
+  examples, and integration skill. The guide covers import paths, return
+  shapes, and the budget keys for AI tools.
+- Carry forward the maintenance changes listed under `1.0.1`. The runtime,
+  public exports, and TypeScript declarations remain unchanged from `1.0.0`.
+
 ## 1.0.1
 
 - Keep the `1.0.0` runtime, public exports, and TypeScript declarations
